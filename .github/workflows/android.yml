@@ -56,7 +56,7 @@ jobs:
           sed -i "s/#FFFFFF/$BG/I" $RES/values/ic_launcher_background.xml
           # branded splash: dark background with the logo centred
           for f in $RES/drawable*/splash.png; do
-            read w h < <(identify -format '%w %h' "$f")
+            w=$(identify -format '%w' "$f"); h=$(identify -format '%h' "$f")
             m=$(( (w < h ? w : h) * 2 / 5 ))
             convert -size ${w}x${h} "xc:$BG" \( public/icon-512.png -resize ${m}x${m} \) -gravity center -composite "$f"
           done
