@@ -51,6 +51,16 @@ export const store = {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => store.flush());
+  // another tab/window saved: adopt its state so the two don't overwrite each other's progress
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    try {
+      const next = sanitize(JSON.parse(e.newValue));
+      if (timer) { clearTimeout(timer); timer = null; }
+      save = next;
+      listeners.forEach((l) => l());
+    } catch { /* ignore malformed */ }
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
 }
 

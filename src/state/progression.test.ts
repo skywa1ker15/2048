@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSave, sanitize } from './save';
-import { claimDaily, dailyStatus, ensureDailyMissions, equip, generateDailyMissions, onGameEnd, onMove, purchase, xpForLevel, coinsForGame, DAILY_REWARDS } from './progression';
+import { claimDaily, dailyStatus, ensureDailyMissions, equip, generateDailyMissions, onGameEnd, onMove, purchase, xpForLevel, coinsForGame, DAILY_REWARDS, MIN_MOVES_FOR_QUIT_CREDIT } from './progression';
 import { addDays } from './dates';
 import type { GameSummary } from '../game/session';
 
@@ -111,6 +111,29 @@ describe('game end', () => {
     expect(r2.dailyCompleted).toBe(false);
     expect(r2.save.counters.dailyChallengesCompleted).toBe(1);
     expect(r2.save.dailyChallenge[T].attempts).toBe(2);
+  });
+});
+
+describe('exploit guards', () => {
+  it('short quit runs earn nothing and do not count as played', () => {
+    const r = onGameEnd(defaultSave(), game({ quit: true, moves: MIN_MOVES_FOR_QUIT_CREDIT - 1, score: 300 }), T);
+    expect(r.xp).toBe(0);
+    expect(r.coins).toBe(0);
+    expect(r.save.counters.gamesPlayed).toBe(0);
+    expect(r.save.coins).toBe(defaultSave().coins);
+    const r2 = onGameEnd(defaultSave(), game({ quit: true, moves: MIN_MOVES_FOR_QUIT_CREDIT, score: 300 }), T);
+    expect(r2.save.counters.gamesPlayed).toBe(1);
+  });
+  it('replayed (uncredited) moves add no XP, merges or moves', () => {
+    const base = { ...defaultSave(), achievements: { first_merge: 1 } };
+    const r = onMove(base, { merges: [64, 64], combo: 3, newMax: null, moves: 5, score: 100, credit: false }, T);
+    expect(r.xp).toBe(0);
+    expect(r.save.counters.totalMerges).toBe(0);
+    expect(r.save.counters.totalMoves).toBe(0);
+  });
+  it('a claim dated in the future (clock moved back) blocks re-claiming', () => {
+    const a = claimDaily(defaultSave(), addDays(T, 3));
+    expect(dailyStatus(a.save, T).claimedToday).toBe(true);
   });
 });
 

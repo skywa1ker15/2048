@@ -58,11 +58,26 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
     }, 200);
   }, []);
 
+  const cancelTimers = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    if (pendingTimer.current) { clearTimeout(pendingTimer.current); pendingTimer.current = null; }
+    pending.current = null;
+  }, []);
+
   useEffect(() => () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+    cancelTimers();
     const cur = ref.current;
     if (!isFinished(cur) && cur.moves > 0) saveGame(cur.config.key, { ...cur, ghosts: [] });
   }, []);
+
+  /** Leave to the menu, writing the run first so the menu's Continue sees the latest state. */
+  const exit = useCallback(() => {
+    cancelTimers();
+    const cur = ref.current;
+    if (isFinished(cur)) clearGame(cur.config.key);
+    else if (cur.moves > 0) saveGame(cur.config.key, { ...cur, ghosts: [] });
+    onExit();
+  }, [cancelTimers, onExit]);
 
   const pop = useCallback((text: string, kind: Popup['kind']) => {
     const id = popupId.current++;
@@ -139,7 +154,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
     } else sound.move();
 
     // progression
-    const r = onMove(store.get(), { merges: events.merges, combo: events.combo, newMax: events.newMax, moves: next.moves, score: next.score }, today);
+    const r = onMove(store.get(), { merges: events.merges, combo: events.combo, newMax: events.newPeak, moves: next.moves, score: next.score, credit: events.credit }, today);
     store.set(r.save);
     notify(r.notes);
     if (events.gained) pop(`+${fmt(events.gained)}`, 'score');
@@ -158,6 +173,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
 
     if (events.justWon && next.config.id === 'classic') {
       setTimeout(() => {
+        if (ref.current.status !== 'won' || ref.current.uid !== next.uid) return; // undone / restarted meanwhile
         setShowWin(true);
         sound.victory();
         const c = boardRef.current?.center(1.5, 1.5);
@@ -202,13 +218,18 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
 
   const restart = useCallback(() => {
     const cur = ref.current;
-    if (!isFinished(cur) && cur.moves > 0) finish({ ...cur, status: 'over', endReason: 'quit' });
+    cancelTimers();
+    if (!isFinished(cur) && cur.moves > 0) {
+      const ended: Session = { ...cur, status: 'over', endReason: 'quit' };
+      ref.current = ended; // so the unmount cleanup doesn't re-save the recorded run
+      finish(ended);
+    }
     clearGame(cur.config.key);
     setEnd(null); setShowWin(false); setPaused(false); setConfirmRestart(false);
     bestAnnounced.current = false;
     fx.clear();
     onRestartMode(cur.config);
-  }, [finish, onRestartMode]);
+  }, [finish, onRestartMode, cancelTimers]);
 
   // keyboard
   useEffect(() => {
@@ -218,11 +239,15 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
       if (e.ctrlKey) return;
       const d = KEYS[e.key];
       if (d) { e.preventDefault(); input(d); return; }
-      if (e.key === 'p' || e.key === 'P' || (e.key === 'Escape' && !blockedRef.current)) { if (!end && !showWin) setPaused((p) => !p); }
+      if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        if (end || showWin || confirmRestart || isFinished(ref.current)) return;
+        if (e.key === 'Escape' && blockedRef.current) return;
+        setPaused((p) => !p);
+      }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [input, doUndo, end, showWin]);
+  }, [input, doUndo, end, showWin, confirmRestart]);
 
   // swipe (pointer events cover touch, pen and mouse-drag)
   const start = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
@@ -259,9 +284,11 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
 
   // auto-pause when app is backgrounded
   useEffect(() => {
-    const h = () => { if (document.hidden && ref.current.status === 'playing' && !end) setPaused(true); };
+    const persist = () => { const cur = ref.current; if (!isFinished(cur) && cur.moves > 0) saveGame(cur.config.key, { ...cur, ghosts: [] }); };
+    const h = () => { if (document.hidden) { persist(); if (ref.current.status === 'playing' && !end) setPaused(true); } };
     document.addEventListener('visibilitychange', h);
-    return () => document.removeEventListener('visibilitychange', h);
+    window.addEventListener('pagehide', persist);
+    return () => { document.removeEventListener('visibilitychange', h); window.removeEventListener('pagehide', persist); };
   }, [end]);
 
   // a resumed session that had already ended (e.g. closed during the end animation)
@@ -279,7 +306,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
   return (
     <div className="game-screen" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (start.current = null)}>
       <header className="game-top">
-        <Btn variant="ghost" className="icon-btn" onClick={onExit} title="Main menu"><Home size={20} /></Btn>
+        <Btn variant="ghost" className="icon-btn" onClick={exit} title="Main menu"><Home size={20} /></Btn>
         <div className="game-mode">
           <div className="game-mode-name">{cfg.name}</div>
           <div className="xp-anchor">
@@ -293,7 +320,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
         </div>
         <div className="row gap-s">
           <CoinPill />
-          <Btn variant="ghost" className="icon-btn" onClick={() => setPaused(true)} title="Pause" disabled={!!end}><Pause size={20} /></Btn>
+          <Btn variant="ghost" className="icon-btn" onClick={() => setPaused(true)} title="Pause" disabled={!!end || showWin || confirmRestart || isFinished(session)}><Pause size={20} /></Btn>
         </div>
       </header>
 
@@ -332,7 +359,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
         </div>
 
         <motion.div className={`board-wrap ${paused ? 'paused' : ''}`} animate={controls}>
-          <Board ref={boardRef} tiles={session.tiles} ghosts={session.ghosts} turn={session.turn} theme={theme} tileStyle={save.tileStyle} glow={save.settings.glow} reducedMotion={rm} glitch={save.mergeFx === 'glitch'} />
+          <Board ref={boardRef} tiles={session.tiles} ghosts={session.ghosts} turn={session.turn} theme={theme} tileStyle={save.tileStyle} glow={save.settings.glow} reducedMotion={rm} glitch={save.mergeFx === 'glitch' && !rm} />
           <AnimatePresence>
             {banner && (
               <motion.div key={banner.id} className="banner" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.2 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }}>
@@ -367,7 +394,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
           <Btn big onClick={() => setPaused(false)}><Play size={18} /> Resume</Btn>
           <div className="row gap">
             <Btn variant="ghost" onClick={() => { setPaused(false); setConfirmRestart(true); }}><RotateCcw size={16} /> Restart</Btn>
-            <Btn variant="ghost" onClick={onExit}><Home size={16} /> Menu</Btn>
+            <Btn variant="ghost" onClick={exit}><Home size={16} /> Menu</Btn>
           </div>
         </div>
       </Modal>
@@ -381,10 +408,10 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
           <p className="end-sub">You unlocked the legendary tile.</p>
           <div className="end-score"><span>Score</span><b>{fmt(session.score)}</b></div>
           <div className="col gap">
-            <Btn big variant="gold" onClick={() => { setShowWin(false); commit(keepPlaying(ref.current)); }}><Play size={18} /> Keep Playing</Btn>
+            <Btn big variant="gold" onClick={() => { const next = keepPlaying(ref.current); setShowWin(false); commit(next); if (isFinished(next)) endNow(next); }}><Play size={18} /> Keep Playing</Btn>
             <div className="row gap">
               <Btn variant="ghost" onClick={restart}><RotateCcw size={16} /> New Game</Btn>
-              <Btn variant="ghost" onClick={onExit}><Home size={16} /> Menu</Btn>
+              <Btn variant="ghost" onClick={exit}><Home size={16} /> Menu</Btn>
             </div>
           </div>
         </div>
@@ -409,7 +436,7 @@ export function GameScreen({ config, resume, onExit, onRestartMode }: { config: 
             </div>
             <div className="col gap">
               <Btn big onClick={restart}><RotateCcw size={18} /> Play Again</Btn>
-              <Btn variant="ghost" onClick={onExit}><Home size={16} /> Main Menu</Btn>
+              <Btn variant="ghost" onClick={exit}><Home size={16} /> Main Menu</Btn>
             </div>
           </div>
         )}

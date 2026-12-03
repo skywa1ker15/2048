@@ -17,6 +17,8 @@ export const levelUpCoins = (newLevel: number) => 25 + newLevel * 5;
 export const DAILY_REWARDS = [50, 75, 100, 150, 200, 300, 500];
 export const DAILY_DAY7_XP = 200;
 export const NO_UNDO_MIN_SCORE = 2000;
+/** Abandoned runs shorter than this only update bests/playtime — no games-played, XP, coins or missions. */
+export const MIN_MOVES_FOR_QUIT_CREDIT = 20;
 
 export function xpForMerge(value: number): number {
   return Math.max(1, Math.log2(value) - 1);
@@ -140,21 +142,23 @@ function missionEvent(s: Save, ev: MissionEvent, notes: Note[]) {
 }
 
 // ---------- gameplay events ----------
-export interface MoveInfo { merges: number[]; combo: number; newMax: number | null; moves: number; score: number }
+export interface MoveInfo { merges: number[]; combo: number; newMax: number | null; moves: number; score: number; credit?: boolean }
 
 export function onMove(save: Save, m: MoveInfo, today: string): Result & { xp: number } {
   const s = clone(ensureDailyMissions(save, today));
   const notes: Note[] = [];
-  s.counters.totalMoves += 1;
+  // credit === false: a move replayed after undo — only undo-proof records (new peak tile, score) count
+  const credit = m.credit !== false;
+  if (credit) s.counters.totalMoves += 1;
   let xp = 0;
-  if (m.merges.length) {
+  if (credit && m.merges.length) {
     s.counters.totalMerges += m.merges.length;
     const mult = 1 + 0.1 * Math.min(Math.max(0, m.combo - 1), 5);
     xp += m.merges.reduce((a, v) => a + xpForMerge(v), 0) * mult;
     missionEvent(s, { type: 'merges', count: m.merges.length }, notes);
   }
-  if (m.combo > s.counters.maxCombo) s.counters.maxCombo = m.combo;
-  if (m.combo) missionEvent(s, { type: 'combo', combo: m.combo }, notes);
+  if (credit && m.combo > s.counters.maxCombo) s.counters.maxCombo = m.combo;
+  if (credit && m.combo) missionEvent(s, { type: 'combo', combo: m.combo }, notes);
   if (m.newMax) {
     xp += xpForNewTile(m.newMax);
     if (m.newMax > s.counters.highestTile) s.counters.highestTile = m.newMax;
@@ -173,6 +177,11 @@ export interface GameEndResult extends Result { coins: number; xp: number; newBe
 export function onGameEnd(save: Save, g: GameSummary, today: string): GameEndResult {
   const s = clone(ensureDailyMissions(save, today));
   const notes: Note[] = [];
+  if (g.quit && g.moves < MIN_MOVES_FOR_QUIT_CREDIT) {
+    s.counters.playtimeSec += g.durationSec;
+    s.counters.highestScore = Math.max(s.counters.highestScore, g.score);
+    return { save: s, notes, coins: 0, xp: 0, newBest: false, dailyCompleted: false };
+  }
   const ms = s.modeStats[g.key] ?? emptyModeStats();
   const newBest = g.score > ms.best;
   ms.played += 1;
@@ -215,7 +224,8 @@ export function onGameEnd(save: Save, g: GameSummary, today: string): GameEndRes
 
 // ---------- daily login rewards ----------
 export function dailyStatus(save: Save, today: string) {
-  const claimedToday = save.daily.lastClaim === today;
+  // a lastClaim in the "future" (clock moved back / timezone change) counts as already claimed
+  const claimedToday = !!save.daily.lastClaim && save.daily.lastClaim >= today;
   const continuing = save.daily.lastClaim === addDays(today, -1);
   const nextStreak = claimedToday ? save.daily.streak : continuing ? save.daily.streak + 1 : 1;
   const dayIndex = (nextStreak - 1) % 7;

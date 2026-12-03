@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Volume2, Music, VolumeX, Vibrate, Trash2, Info } from 'lucide-react';
 import { TopBar, SettingRow, Slider, Toggle, Segmented, Btn, Confirm } from '../components/ui';
 import { store, useSave } from '../state/store';
@@ -9,6 +9,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const s = save.settings;
   const set = (patch: Partial<S>) => store.update((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
   const [step, setStep] = useState(0);
+  const step2At = useRef(0);
   return (
     <div className="screen">
       <TopBar title="Settings" onBack={onBack} />
@@ -34,8 +35,9 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <SettingRow label="Reset all progress" hint="Coins, unlocks, stats and achievements"><Btn variant="danger" onClick={() => setStep(1)}><Trash2 size={16} /> Reset</Btn></SettingRow>
         <div className="about"><Info size={14} /> 2048: UNLOCKED v1.0 · Progress is saved on this device only. Works offline. No accounts, ads or tracking.</div>
       </div>
-      <Confirm open={step === 1} title="Reset everything?" body="This permanently deletes your coins, themes, effects, achievements and statistics." confirm="Continue" variant="danger" onCancel={() => setStep(0)} onConfirm={() => setStep(2)} />
+      <Confirm open={step === 1} title="Reset everything?" body="This permanently deletes your coins, themes, effects, achievements and statistics." confirm="Continue" variant="danger" onCancel={() => setStep(0)} onConfirm={() => { step2At.current = performance.now(); setStep(2); }} />
       <Confirm open={step === 2} title="Are you absolutely sure?" body="This cannot be undone." confirm="Delete my progress" variant="danger" onCancel={() => setStep(0)} onConfirm={() => {
+        if (performance.now() - step2At.current < 500) return; // ignore a double-tap carried over from step 1
         try { Object.keys(localStorage).filter((k) => k.startsWith('2048u:')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
         store.reset(); setStep(0);
       }} />

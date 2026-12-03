@@ -11,6 +11,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@capacitor/app": "^6.0.3",
     "@fontsource-variable/outfit": "^5.1.0",
     "@fontsource/orbitron": "^5.1.0",
     "framer-motion": "^11.11.17",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Background } from './components/Background';
 import { Toasts } from './components/Toasts';
 import { useReducedMotion, useToday } from './components/hooks';
@@ -13,8 +13,9 @@ import { SettingsScreen } from './screens/Settings';
 import { store, useSave, loadGame, clearGame } from './state/store';
 import { ensureDailyMissions } from './state/progression';
 import { themeById } from './data/themes';
-import { ModeConfig, getModeConfig, MODES } from './game/modes';
-import type { Session } from './game/session';
+import { ModeConfig, getModeConfig } from './game/modes';
+import { type Session, validSession } from './game/session';
+import { initNativeBack } from './native';
 import { sound } from './audio/sound';
 import { fx } from './fx/particles';
 
@@ -22,13 +23,6 @@ export type Screen = 'menu' | 'modes' | 'game' | 'themes' | 'effects' | 'achieve
 
 const RESUME_KEYS = ['classic', 'endless', 'timeAttack', 'moveLimit', 'sprint-512', 'sprint-1024', 'daily'];
 
-function validSession(x: unknown, today: string): x is Session {
-  const s = x as Session;
-  return !!s && typeof s === 'object' && typeof s.uid === 'string' && Array.isArray(s.tiles) && s.tiles.length > 0 && s.tiles.length <= 16 &&
-    s.tiles.every((t) => Number.isInteger(t.row) && Number.isInteger(t.col) && t.row >= 0 && t.row < 4 && t.col >= 0 && t.col < 4 && t.value >= 2) &&
-    typeof s.score === 'number' && !!s.config && MODES.some((m) => m.id === s.config.id) && Array.isArray(s.history) &&
-    (s.config.id !== 'daily' || s.config.dailyDate === today);
-}
 
 export default function App() {
   const save = useSave();
@@ -53,7 +47,7 @@ export default function App() {
     fx.additive = !theme.light;
   }, [theme]);
 
-  useEffect(() => { document.documentElement.dataset.rm = rm ? '1' : '0'; }, [rm]);
+  useEffect(() => { document.documentElement.dataset.rm = rm ? '1' : '0'; fx.reducedMotion = rm; }, [rm]);
 
   // daily missions roll over
   useEffect(() => { const s = ensureDailyMissions(store.get(), today); if (s !== store.get()) store.set(s); }, [today]);
@@ -74,7 +68,8 @@ export default function App() {
     fx.attach(fxCanvas.current);
     const r = () => fx.resize();
     window.addEventListener('resize', r);
-    return () => window.removeEventListener('resize', r);
+    window.visualViewport?.addEventListener('resize', r);
+    return () => { window.removeEventListener('resize', r); window.visualViewport?.removeEventListener('resize', r); };
   }, []);
 
   // hardware/browser back button returns to the menu instead of leaving the app
@@ -94,6 +89,15 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  // Android hardware back (Capacitor): close dialog → leave screen → minimise app
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  useEffect(() => initNativeBack(() => {
+    if (document.querySelector('.modal')) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
+    if (screenRef.current !== 'menu') { back(); return true; }
+    return false;
+  }), [back]);
 
   const startGame = useCallback((config: ModeConfig, resume: Session | null = null) => {
     if (!resume) {
@@ -134,10 +138,11 @@ export default function App() {
     case 'settings': content = <SettingsScreen onBack={back} />; break;
     default:
       content = <Menu go={go} onPlayDaily={() => startGame(getModeConfig('daily', { date: today }))}
-        onContinue={resumable ? () => startGame(resumable.config, resumable) : undefined} continueLabel={resumable?.config.name} />;
+        onContinue={resumable ? () => startGame(resumable.config) : undefined} continueLabel={resumable?.config.name} />;
   }
 
   return (
+    <MotionConfig reducedMotion={rm ? 'always' : 'never'}>
     <div className={`app ${theme.light ? 'light' : 'dark'}`}>
       <Background theme={theme} level={save.settings.bgFx} reducedMotion={rm} />
       <AnimatePresence mode="wait">
@@ -148,5 +153,6 @@ export default function App() {
       <canvas ref={fxCanvas} className="fx-canvas" aria-hidden />
       <Toasts />
     </div>
+    </MotionConfig>
   );
 }

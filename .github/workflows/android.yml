@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -36,27 +40,63 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
-      - name: App icons, version and fullscreen-friendly config
+      - name: App icons, splash and version
         run: |
           command -v convert >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q imagemagick)
           RES=android/app/src/main/res
-          rm -rf $RES/mipmap-anydpi-v26
-          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            d=${pair%%:*}; s=${pair##*:}
+          BG='#0b0614'
+          # legacy icons + adaptive-icon foreground layers (108dp canvas)
+          for spec in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read d s f <<< "$spec"
             mkdir -p $RES/mipmap-$d
             convert public/icon-512.png -resize ${s}x${s} $RES/mipmap-$d/ic_launcher.png
             cp $RES/mipmap-$d/ic_launcher.png $RES/mipmap-$d/ic_launcher_round.png
-            rm -f $RES/mipmap-$d/ic_launcher_foreground.png
+            convert public/icon-foreground-432.png -resize ${f}x${f} $RES/mipmap-$d/ic_launcher_foreground.png
+          done
+          sed -i "s/#FFFFFF/$BG/I" $RES/values/ic_launcher_background.xml
+          # branded splash: dark background with the logo centred
+          for f in $RES/drawable*/splash.png; do
+            read w h < <(identify -format '%w %h' "$f")
+            m=$(( (w < h ? w : h) * 2 / 5 ))
+            convert -size ${w}x${h} "xc:$BG" \( public/icon-512.png -resize ${m}x${m} \) -gravity center -composite "$f"
           done
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           npx cap sync android
 
+      # Android only installs an update over an existing app if both are signed with the same key.
+      # Preferred: a release keystore in repo secrets. Fallback: one debug keystore reused across runs via cache.
+      - name: Restore debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Ensure debug signing key
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Collect APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk 2048-unlocked.apk
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+              -Pandroid.injected.signing.store.password="$KS_PASS" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASS"
+            cp app/build/outputs/apk/release/app-release.apk ../2048-unlocked.apk
+            rm -f "$RUNNER_TEMP/release.keystore"
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../2048-unlocked.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -64,6 +104,8 @@ jobs:
           path: 2048-unlocked.apk
 
       - name: Publish release
+        # only builds of the default branch become public releases
+        if: github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-v1.0.${{ github.run_number }}

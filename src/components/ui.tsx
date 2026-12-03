@@ -93,6 +93,14 @@ export function TopBar({ title, onBack, right }: { title: string; onBack: () => 
 }
 
 export function Modal({ open, onClose, children, title, wide, dismissable = true }: { open: boolean; onClose?: () => void; children: ReactNode; title?: string; wide?: boolean; dismissable?: boolean }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  // move focus into the dialog and give it back to the opener on close
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const id = requestAnimationFrame(() => dialog.current?.focus({ preventScroll: true }));
+    return () => { cancelAnimationFrame(id); if (prev && document.contains(prev)) prev.focus?.({ preventScroll: true }); };
+  }, [open]);
   useEffect(() => {
     if (!open || !dismissable) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose?.(); } };
@@ -102,8 +110,9 @@ export function Modal({ open, onClose, children, title, wide, dismissable = true
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => dismissable && onClose?.()}>
+        <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} onClick={() => dismissable && onClose?.()}>
           <motion.div
+            ref={dialog} tabIndex={-1}
             role="dialog" aria-modal="true" aria-label={title}
             className={`modal ${wide ? 'modal-wide' : ''}`}
             initial={{ opacity: 0, y: 30, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.96 }}

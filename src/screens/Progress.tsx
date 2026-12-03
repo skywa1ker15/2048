@@ -16,7 +16,8 @@ import { themeById } from '../data/themes';
 export function Achievements({ onBack }: { onBack: () => void }) {
   const save = useSave();
   const unlocked = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).length;
-  const sorted = [...ACHIEVEMENTS].sort((a, b) => Number(!!save.achievements[b.id]) - Number(!!save.achievements[a.id]) || a.progress(save)[0] / a.progress(save)[1] < b.progress(save)[0] / b.progress(save)[1] ? 1 : -1);
+  const ratio = (a: typeof ACHIEVEMENTS[number]) => { const [v, max] = a.progress(save); return max > 0 ? v / max : 0; };
+  const sorted = [...ACHIEVEMENTS].sort((a, b) => (Number(!!save.achievements[b.id]) - Number(!!save.achievements[a.id])) || (ratio(b) - ratio(a)));
   return (
     <div className="screen">
       <TopBar title="Achievements" onBack={onBack} />

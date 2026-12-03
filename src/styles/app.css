@@ -34,7 +34,7 @@ button { font-family: inherit; color: inherit; }
 
 .app { position: relative; height: 100%; }
 .screen-host { position: relative; z-index: 1; height: 100%; }
-.fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+.fx-canvas { position: fixed; inset: 0; display: block; pointer-events: none; z-index: 60; }
 
 /* ---------- generic ---------- */
 .screen { height: 100%; overflow-y: auto; overflow-x: hidden; padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(28px + var(--safe-b)) calc(16px + var(--safe-l)); max-width: 980px; margin: 0 auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
@@ -351,8 +351,21 @@ button { font-family: inherit; color: inherit; }
   .menu-top { grid-column: span 2; }
   .menu-grid { grid-template-columns: repeat(3, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) { .play-btn, .glow-pulse, .shimmer, .hud-box.warn { animation: none; } }
-[data-rm='1'] .play-btn, [data-rm='1'] .glow-pulse, [data-rm='1'] .daily-day.today { animation: none; }
+@media (orientation: landscape) and (max-height: 420px) {
+  :root { --board-size: min(calc(100dvh - 64px - var(--safe-t) - var(--safe-b)), calc(55vw - 24px), 540px); }
+  .board-wrap { min-width: 180px; min-height: 180px; }
+  .game-top { margin-bottom: 2px; }
+  .game-main { row-gap: 6px; }
+  .game-hud { gap: 4px; }
+  .hud-box { padding-top: 4px; padding-bottom: 4px; }
+  .game-controls { flex-direction: row; }
+  .hint, .combo-row:empty { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .play-btn, .glow-pulse, .shimmer, .hud-box.warn, .glitch { animation: none !important; } }
+[data-rm='1'] .play-btn, [data-rm='1'] .glow-pulse, [data-rm='1'] .daily-day.today, [data-rm='1'] .shimmer, [data-rm='1'] .hud-box.warn,
+[data-rm='1'] .glitch, .board.rm .glitch { animation: none !important; }
+.modal:focus { outline: none; }
+.modal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (max-width: 560px) {
   .toast { padding: 8px 10px; gap: 10px; border-radius: 14px; }

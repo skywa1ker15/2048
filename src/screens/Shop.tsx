@@ -21,6 +21,7 @@ function useShop() {
   const buy = () => {
     if (!confirm) return;
     const r = purchase(store.get(), confirm.kind, confirm.id);
+    if (!r.ok && r.error === 'Already owned') { setConfirm(null); return; } // double-tap on Buy
     if (!r.ok) { sound.error(); setError(r.error ?? 'Purchase failed'); setConfirm(null); return; }
     store.set(equip(r.save, confirm.kind, confirm.id));
     notify(r.notes);

@@ -23,6 +23,8 @@ class FxEngine {
   private last = 0;
   private dpr = 1;
   additive = true;
+  /** prefers-reduced-motion: skip full-screen celebrations and tone down bursts */
+  reducedMotion = false;
 
   attach(c: HTMLCanvasElement | null) {
     this.canvas = c;
@@ -32,8 +34,11 @@ class FxEngine {
   resize() {
     if (!this.canvas) return;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.floor(window.innerWidth * this.dpr);
-    this.canvas.height = Math.floor(window.innerHeight * this.dpr);
+    // size from the element itself (inset:0 fixed box) so canvas pixels map 1:1 to client coordinates
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    this.canvas.width = Math.floor(w * this.dpr);
+    this.canvas.height = Math.floor(h * this.dpr);
   }
   clear() { this.ps = []; this.bolts = []; }
 
@@ -125,20 +130,20 @@ class FxEngine {
   }
 
   confetti(colors: string[], count = 120) {
-    if (!this.ctx || count <= 0) return;
-    const w = window.innerWidth;
+    if (!this.ctx || count <= 0 || this.reducedMotion) return;
+    const w = this.canvas?.clientWidth || window.innerWidth;
     for (let i = 0; i < count; i++) this.add({ x: rand(0, w), y: rand(-80, -10), vx: rand(-60, 60), vy: rand(80, 260), shape: 'confetti', size: rand(5, 9), max: rand(2.2, 3.6), color: pick(colors), g: 120, drag: 0.995, rot: rand(0, 6), vr: rand(-8, 8) });
     this.kick();
   }
 
   fountain(x: number, y: number, colors: string[], count = 40) {
-    if (!this.ctx || count <= 0) return;
+    if (!this.ctx || count <= 0 || this.reducedMotion) return;
     for (let i = 0; i < count; i++) this.add({ x, y, vx: rand(-260, 260), vy: rand(-700, -300), shape: i % 4 ? 'confetti' : 'star', size: rand(4, 8), max: rand(1.2, 2), color: pick(colors), g: 900, drag: 0.99, rot: rand(0, 6), vr: rand(-10, 10) });
     this.kick();
   }
 
   coins(x: number, y: number, count = 14) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.reducedMotion) return;
     for (let i = 0; i < count; i++) this.add({ x, y, vx: rand(-220, 220), vy: rand(-520, -200), shape: 'coin', size: rand(6, 9), max: rand(0.9, 1.3), color: '#facc15', g: 1100, drag: 0.99, vr: rand(-10, 10) });
     this.kick();
   }

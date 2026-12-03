@@ -27,4 +27,5 @@ node scripts/e2e.mjs http://localhost:4173/ shots   # browser playtest (needs `n
 
 ## Deploy
 - **Cloudflare Pages**: build command `npm run build`, output directory `dist`.
-- **Android APK**: `.github/workflows/android.yml` wraps the web build with Capacitor and publishes `2048-unlocked.apk` to GitHub Releases on every push.
+- **Android APK**: `.github/workflows/android.yml` wraps the web build with Capacitor and publishes `2048-unlocked.apk` to GitHub Releases on every push to the default branch (other branches get a workflow artifact only).
+  - Signing: by default one debug key is reused across builds (GitHub Actions cache), so updates install over the previous version. For a permanent release key, add repo secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; the workflow then builds a signed release APK.

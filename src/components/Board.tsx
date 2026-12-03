@@ -29,7 +29,8 @@ function geometry(w: number, size: number) {
 export const Board = forwardRef<BoardHandle, Props>(function Board({ tiles, ghosts, turn, theme, tileStyle, glow, reducedMotion, glitch, size = 4 }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
-  const [ghostTurn, setGhostTurn] = useState(-1);
+  // turn whose ghosts have finished animating; ghosts show while it lags behind `turn`
+  const [hiddenTurn, setHiddenTurn] = useState(turn);
 
   useLayoutEffect(() => {
     const node = el.current;
@@ -41,11 +42,12 @@ export const Board = forwardRef<BoardHandle, Props>(function Board({ tiles, ghos
   }, []);
 
   // ghosts (tiles consumed by a merge) are only shown while they slide into their target
+  // (derived during render so the consumed tile's DOM node is kept on the very first frame and can slide)
   useEffect(() => {
-    setGhostTurn(turn);
-    const id = setTimeout(() => setGhostTurn(-1), reducedMotion ? 0 : 130);
+    if (hiddenTurn === turn) return;
+    const id = setTimeout(() => setHiddenTurn(turn), reducedMotion ? 0 : 130);
     return () => clearTimeout(id);
-  }, [turn, reducedMotion]);
+  }, [turn, hiddenTurn, reducedMotion]);
 
   const { gap, cell } = geometry(w, size);
 
@@ -64,7 +66,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board({ tiles, ghos
     cells.push(<div key={`c${r}-${c}`} className="cell" style={{ width: cell, height: cell, transform: `translate(${gap + c * (cell + gap)}px, ${gap + r * (cell + gap)}px)`, borderRadius: radius(theme, cell) }} />);
   }
 
-  const showGhosts = ghostTurn === turn;
+  const showGhosts = hiddenTurn !== turn;
   const list: Array<{ t: Tile; ghost: boolean }> = [
     ...(showGhosts ? ghosts.map((t) => ({ t, ghost: true })) : []),
     ...tiles.map((t) => ({ t, ghost: false }))

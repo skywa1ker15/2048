@@ -119,6 +119,38 @@ describe('session', () => {
     expect(applyMove(k, 'right').events.justWon).toBe(false);
     expect(summarize(k).won).toBe(true);
   });
+  it('undo then replay is not credited again, peak tile survives undo', () => {
+    const s0 = withBoard(newSession(getModeConfig('classic')), [[64, 64, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    const r1 = applyMove(s0, 'left');
+    expect(r1.events.credit).toBe(true);
+    expect(r1.events.newPeak).toBe(128);
+    const u = undo(r1.session);
+    const r2 = applyMove(u, 'left');
+    expect(r2.events.credit).toBe(false);
+    expect(r2.events.newPeak).toBeNull();
+    expect(r2.events.newMax).toBe(128); // board-relative value still reported for UI
+    const r3 = applyMove(r2.session, 'right');
+    expect(r3.events.credit).toBe(true);
+  });
+  it('undoing the winning move clears the 2048 flag', () => {
+    const s0 = withBoard(newSession(getModeConfig('classic')), [[1024, 1024, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+    const won = applyMove(s0, 'left').session;
+    expect(won.reached2048).toBe(true);
+    const u = undo(won);
+    expect(u.reached2048).toBe(false);
+    expect(u.status).toBe('playing');
+    expect(summarize(u).won).toBe(false);
+  });
+  it('keep playing on a locked board ends the game', () => {
+    const s0 = withBoard(newSession(getModeConfig('classic')), [[2048, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 2]]);
+    const k = keepPlaying({ ...s0, status: 'won', reached2048: true });
+    expect(k.status).toBe('over');
+  });
+  it('quit runs are flagged in the summary', () => {
+    const s0 = newSession(getModeConfig('classic'));
+    expect(summarize({ ...s0, status: 'over', endReason: 'quit' }).quit).toBe(true);
+    expect(summarize({ ...s0, status: 'over', endReason: 'noMoves' }).quit).toBe(false);
+  });
   it('game over when board locks', () => {
     const s0 = withBoard(newSession(getModeConfig('classic')), [[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [0, 8, 16, 32]]);
     // after moving left, the board has one free cell which gets filled -> may lock
