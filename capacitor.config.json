@@ -1,0 +1,7 @@
+{
+  "appId": "com.unlocked.game2048",
+  "appName": "2048 Unlocked",
+  "webDir": "dist",
+  "backgroundColor": "#0b0614",
+  "android": { "allowMixedContent": false }
+}
