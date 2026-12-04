@@ -102,6 +102,24 @@ class FxEngine {
         }
         this.add({ x, y, shape: 'glow', size: size * 0.2, grow: size * 0.9, max: 0.55, color: '#a78bfa' });
         break;
+      case 'confetti':
+        for (let i = 0; i < n(22); i++) this.add({ x, y, vx: rand(-260, 260), vy: rand(-420, -140), shape: 'confetti', size: rand(5, 9), max: rand(0.9, 1.4), color: pick(['#f472b6', '#38bdf8', '#facc15', '#a3e635', '#c084fc', '#ffffff']), g: 900, drag: 0.985, rot: rand(0, 6), vr: rand(-12, 12) });
+        break;
+      case 'pixel':
+        for (let i = 0; i < n(24); i++) this.add({ x: x + rand(-size / 3, size / 3), y: y + rand(-size / 3, size / 3), vx: rand(-140, 140), vy: rand(-220, -20), shape: 'square', size: rand(4, 9), max: rand(0.5, 1), color: pick(colors), g: 1100, drag: 0.98 });
+        break;
+      case 'ice':
+        this.add({ x, y, shape: 'ring', size: size * 0.25, grow: size * 1.6, max: 0.45, color: '#bae6fd' });
+        for (let i = 0; i < n(14); i++) this.spark(x, y, ['#e0f2fe', '#7dd3fc', '#ffffff'], rand(100, 300), rand(0.5, 0.9), rand(3, 5.5), 160, 'star');
+        this.add({ x, y, shape: 'glow', size: size * 0.4, grow: size, max: 0.3, color: '#7dd3fc' });
+        break;
+      case 'vortex':
+        for (let i = 0; i < n(30); i++) {
+          const a = (i / n(30)) * Math.PI * 2;
+          this.add({ x, y, shape: i % 4 ? 'dot' : 'star', size: rand(2, 4), max: rand(0.6, 1), color: pick(colors), orbit: { cx: x, cy: y, r: size * rand(0.5, 1.8) * (1 + (i % 3) * 0.2), a, va: rand(-14, -8) } });
+        }
+        this.add({ x, y, shape: 'glow', size: size * 0.2, grow: size * 0.8, max: 0.4, color: colors[0] });
+        break;
       case 'golden':
         for (let i = 0; i < n(12); i++) this.add({ x, y, vx: rand(-200, 200), vy: rand(-380, -160), shape: 'coin', size: rand(5, 8), max: rand(0.8, 1.2), color: '#facc15', g: 900, drag: 0.99, vr: rand(-10, 10) });
         for (let i = 0; i < n(14); i++) this.spark(x, y, ['#fde68a', '#facc15', '#ffffff'], rand(80, 260), rand(0.5, 0.9), 2.5, 0, 'star');

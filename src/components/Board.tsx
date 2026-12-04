@@ -1,7 +1,7 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { Tile } from '../game/engine';
 import { Theme, tileColors } from '../data/themes';
-import { rgba } from '../data/color';
+import { rgba, shade } from '../data/color';
 
 export interface BoardHandle {
   /** viewport-space centre + tile size of a cell */
@@ -115,6 +115,20 @@ export function tileVisual(theme: Theme, value: number, tileStyle: string, glow:
     case 'candy':
       style.background = c.gradient;
       style.boxShadow = `inset 0 ${-size * 0.07}px 0 rgba(0,0,0,0.25), inset 0 ${size * 0.05}px 0 rgba(255,255,255,0.35), 0 ${size * 0.06}px 0 rgba(0,0,0,0.25), 0 0 ${g * 26}px ${rgba(c.base, g * 0.7)}`;
+      break;
+    case 'retro':
+      style.background = c.base;
+      style.borderRadius = Math.max(2, size * 0.04);
+      style.border = `${Math.max(2, size * 0.05)}px solid ${rgba('#000000', 0.45)}`;
+      style.boxShadow = `inset ${size * 0.06}px ${size * 0.06}px 0 rgba(255,255,255,0.28), inset ${-size * 0.06}px ${-size * 0.06}px 0 rgba(0,0,0,0.3), ${size * 0.05}px ${size * 0.05}px 0 rgba(0,0,0,0.4)`;
+      style.fontFamily = 'var(--display)';
+      style.fontSize = (style.fontSize as number) * 0.85;
+      break;
+    case 'metal':
+      style.background = `linear-gradient(135deg, ${shade(c.base, 0.35)} 0%, ${c.base} 30%, ${shade(c.base, -0.15)} 55%, ${shade(c.base, 0.25)} 78%, ${shade(c.base, -0.25)} 100%)`;
+      style.border = `1px solid ${rgba('#ffffff', 0.4)}`;
+      style.boxShadow = `inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -2px 4px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.35), 0 0 ${g * 24}px ${rgba(c.base, g * 0.6)}`;
+      style.textShadow = '0 1px 0 rgba(255,255,255,0.35)';
       break;
     default:
       style.background = c.gradient;

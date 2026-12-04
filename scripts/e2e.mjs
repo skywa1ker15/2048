@@ -95,7 +95,7 @@ const score = async (page) => Number((await page.textContent('.hud-score .hud-va
   await page.reload(); await page.waitForSelector('.play-btn');
   await page.click('text=Themes'); await page.waitForSelector('.shop-card'); await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/06-themes.png`, fullPage: true });
-  check('10 themes', (await page.$$('.shop-card')).length === 10);
+  check('16 themes', (await page.$$('.shop-card')).length === 16);
   const card = page.locator('.shop-card', { hasText: 'Cyberpunk' });
   await card.locator('button.btn-gold').click(); await page.waitForTimeout(300);
   check('purchase asks for confirmation', await page.isVisible('text=Unlock Cyberpunk?'));

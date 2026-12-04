@@ -4,7 +4,7 @@ interface A { x: number; y: number; vx: number; vy: number; s: number; c: string
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
-const COUNTS: Record<Ambient, number> = { orbs: 6, rain: 60, snow: 90, embers: 60, fireflies: 34, stars: 160, synth: 70, sparkles: 70, none: 0, prism: 10 };
+const COUNTS: Record<Ambient, number> = { orbs: 6, rain: 60, snow: 90, embers: 60, fireflies: 34, stars: 160, synth: 70, sparkles: 70, none: 0, prism: 10, petals: 34, bubbles: 28, matrix: 26, aurora: 4 };
 
 /** Lightweight ambient background renderer. Runs at ~30fps and pauses when the tab is hidden. */
 export class AmbientRenderer {
@@ -45,6 +45,10 @@ export class AmbientRenderer {
       case 'stars': case 'synth': return { ...base, y: this.type === 'synth' ? rand(0, h * 0.55) : base.y, s: rand(0.4, 1.6), a: rand(0.3, 1), vx: this.type === 'stars' ? rand(1, 4) : 0 };
       case 'sparkles': return { ...base, vy: -rand(4, 14), vx: rand(-5, 5), s: rand(0.8, 2.4), a: rand(0.3, 1) };
       case 'prism': return { ...base, s: rand(80, 180), vx: rand(-14, 14), vy: rand(-12, 12), a: 0.14, ph: rand(0, 360) };
+      case 'petals': return { ...base, y: initial ? rand(0, h) : -20, vy: rand(30, 70), vx: rand(-14, 14), s: rand(4, 8), a: rand(0.55, 0.95) };
+      case 'bubbles': return { ...base, y: initial ? rand(0, h) : h + 20, vy: -rand(18, 60), vx: rand(-6, 6), s: rand(3, 14), a: rand(0.3, 0.7) };
+      case 'matrix': return { ...base, x: Math.floor(rand(0, w) / 18) * 18, y: initial ? rand(-h, h) : rand(-300, -20), vy: rand(110, 300), s: rand(12, 17), a: rand(0.5, 1) };
+      case 'aurora': return { ...base, y: h * rand(0.12, 0.42), s: rand(160, 280), ph: rand(0, 6.28), a: rand(0.32, 0.5) };
       default: return base;
     }
   }
@@ -120,6 +124,36 @@ export class AmbientRenderer {
           ctx.globalAlpha = p.a * flick;
           ctx.fillStyle = p.c; ctx.shadowColor = p.c; ctx.shadowBlur = this.type === 'sparkles' ? 6 : 10;
           ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; break;
+        }
+        case 'petals': {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ph * 0.8); ctx.scale(1, 0.55 + Math.abs(Math.sin(p.ph * 1.3)) * 0.45);
+          ctx.globalAlpha = p.a; ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); break;
+        }
+        case 'bubbles': {
+          const wob = 1 + Math.sin(p.ph * 2) * 0.05;
+          ctx.globalAlpha = p.a * 0.8; ctx.strokeStyle = p.c; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, p.s * wob, p.s / wob, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = p.a * 0.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x - p.s * 0.35, p.y - p.s * 0.35, Math.max(1, p.s * 0.18), 0, Math.PI * 2); ctx.fill(); break;
+        }
+        case 'matrix': {
+          ctx.font = `${p.s}px ui-monospace, Menlo, Consolas, monospace`;
+          const row = Math.floor(p.y / p.s);
+          for (let k = 0; k < 9; k++) {
+            const y = p.y - k * p.s;
+            const ch = String.fromCharCode(0x30a0 + ((Math.floor(p.x) * 31 + (row - k) * 17) % 96));
+            ctx.globalAlpha = p.a * (k === 0 ? 1 : Math.max(0, 0.75 - k * 0.09));
+            ctx.fillStyle = k === 0 ? '#d9ffe0' : p.c; ctx.fillText(ch, p.x, y);
+          }
+          break;
+        }
+        case 'aurora': {
+          const base = p.y, amp = 46, band = p.s;
+          const g = ctx.createLinearGradient(0, base - amp, 0, base + band);
+          g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.25, p.c); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = p.a * (0.7 + Math.sin(p.ph * 0.9) * 0.3); ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(0, base + band);
+          for (let x = 0; x <= this.w + 24; x += 24) ctx.lineTo(x, base + Math.sin(x * 0.0035 + p.ph * 0.7) * amp + Math.sin(x * 0.009 + p.ph * 1.3) * amp * 0.4);
+          ctx.lineTo(this.w + 24, base + band); ctx.closePath(); ctx.fill(); break;
         }
         default: {
           const tw = this.type === 'snow' ? 1 : (Math.sin(p.ph * 1.5) + 1) / 2 * 0.7 + 0.3;

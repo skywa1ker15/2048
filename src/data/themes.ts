@@ -1,6 +1,6 @@
 import { luminance, shade } from './color';
 
-export type Ambient = 'orbs' | 'rain' | 'snow' | 'embers' | 'fireflies' | 'stars' | 'synth' | 'sparkles' | 'none' | 'prism';
+export type Ambient = 'orbs' | 'rain' | 'snow' | 'embers' | 'fireflies' | 'stars' | 'synth' | 'sparkles' | 'none' | 'prism' | 'petals' | 'bubbles' | 'matrix' | 'aurora';
 
 export interface Theme {
   id: string;
@@ -133,6 +133,67 @@ export const THEMES: Theme[] = [
     accent: '#f0abfc', accent2: '#67e8f9',
     palette: ['#c7d2fe', '#a5b4fc', '#f0abfc', '#f9a8d4', '#fda4af', '#fcd34d', '#86efac', '#5eead4', '#67e8f9', '#93c5fd', '#c4b5fd', '#ffffff'],
     darkText: '#1e1b4b', lightText: '#ffffff', glowStrength: 0.85, particles: ['#f0abfc', '#67e8f9', '#86efac', '#fcd34d'], radius: 16
+  })
+  ,
+  T({
+    id: 'sakura', name: 'Sakura', desc: 'Soft blossom pink with falling petals and calm morning light.', price: 900, light: true,
+    bg: 'linear-gradient(180deg, #fff1f5 0%, #ffd9e6 55%, #f9b8d0 100%)',
+    ambient: 'petals', ambientColors: ['#fb7ba6', '#ffc2d6', '#ffffff'],
+    board: 'rgba(255, 255, 255, 0.45)', boardBorder: 'rgba(251, 123, 166, 0.5)', cell: 'rgba(251, 123, 166, 0.14)',
+    panel: 'rgba(255, 255, 255, 0.55)', panelBorder: 'rgba(251, 123, 166, 0.4)', text: '#4a1230', muted: '#8f5470',
+    accent: '#e11d74', accent2: '#8b5cf6',
+    palette: ['#fff7fa', '#ffe4ec', '#ffc2d6', '#ff9fbf', '#fb7ba6', '#f2578c', '#e11d74', '#be185d', '#9d174d', '#a78bfa', '#8b5cf6', '#4a1230'],
+    darkText: '#4a1230', lightText: '#ffffff', glowStrength: 0.4, particles: ['#fb7ba6', '#ffc2d6', '#ffffff', '#a78bfa'], radius: 20
+  }),
+  T({
+    id: 'deepsea', name: 'Deep Sea', desc: 'Bioluminescent teal tides and rising bubbles.', price: 1200,
+    bg: 'radial-gradient(900px 700px at 50% 120%, #07566b 0%, transparent 60%), linear-gradient(180deg, #021a2b 0%, #02101d 100%)',
+    ambient: 'bubbles', ambientColors: ['#67e8f9', '#a5f3fc', '#5eead4'],
+    board: 'rgba(2, 24, 40, 0.72)', boardBorder: 'rgba(34, 211, 238, 0.35)', cell: 'rgba(34, 211, 238, 0.08)',
+    panel: 'rgba(4, 30, 48, 0.6)', panelBorder: 'rgba(34, 211, 238, 0.22)', text: '#e6fbff', muted: '#85b8c6',
+    accent: '#06b6d4', accent2: '#5eead4',
+    palette: ['#0d3550', '#10476a', '#0e7490', '#0891b2', '#06b6d4', '#22d3ee', '#2dd4bf', '#14b8a6', '#38bdf8', '#818cf8', '#a5f3fc', '#ecfeff'],
+    darkText: '#032433', lightText: '#ecfeff', glowStrength: 0.9, particles: ['#67e8f9', '#5eead4', '#ffffff'], radius: 22
+  }),
+  T({
+    id: 'matrix', name: 'Matrix', desc: 'Falling green code on pure black. Wake up.', price: 1500, requires: { level: 4 },
+    bg: 'radial-gradient(900px 600px at 50% 0%, #052e16 0%, transparent 60%), #000503',
+    ambient: 'matrix', ambientColors: ['#22c55e', '#4ade80', '#16a34a'],
+    board: 'rgba(0, 12, 4, 0.82)', boardBorder: 'rgba(34, 197, 94, 0.5)', cell: 'rgba(34, 197, 94, 0.07)',
+    panel: 'rgba(0, 16, 6, 0.7)', panelBorder: 'rgba(34, 197, 94, 0.3)', text: '#c8ffd9', muted: '#58a672',
+    accent: '#22c55e', accent2: '#bef264',
+    palette: ['#06220f', '#0a3318', '#14532d', '#166534', '#15803d', '#16a34a', '#22c55e', '#4ade80', '#86efac', '#bef264', '#d9f99d', '#f7fee7'],
+    darkText: '#02140a', lightText: '#eaffef', glowStrength: 1, particles: ['#22c55e', '#4ade80', '#d9f99d'], radius: 4
+  }),
+  T({
+    id: 'aurora', name: 'Aurora', desc: 'Ribbons of green and violet light over a polar night.', price: 2200, requires: { level: 7 },
+    bg: 'linear-gradient(180deg, #020617 0%, #07122e 55%, #0b1b3a 100%)',
+    ambient: 'aurora', ambientColors: ['#34d399', '#818cf8', '#22d3ee', '#c084fc'],
+    board: 'rgba(5, 12, 36, 0.7)', boardBorder: 'rgba(52, 211, 153, 0.35)', cell: 'rgba(129, 140, 248, 0.09)',
+    panel: 'rgba(8, 16, 44, 0.58)', panelBorder: 'rgba(129, 140, 248, 0.25)', text: '#eef7ff', muted: '#9db4d6',
+    accent: '#34d399', accent2: '#a78bfa',
+    palette: ['#14204a', '#1b2c63', '#1e3a8a', '#0f766e', '#059669', '#10b981', '#34d399', '#22d3ee', '#818cf8', '#a78bfa', '#c084fc', '#f0fdfa'],
+    darkText: '#04132b', lightText: '#f0fdfa', glowStrength: 0.95, particles: ['#34d399', '#a78bfa', '#22d3ee', '#ffffff'], radius: 16
+  }),
+  T({
+    id: 'candypop', name: 'Candy Pop', desc: 'Bubblegum, mint and lemon. Pure sugar rush.', price: 600, light: true,
+    bg: 'linear-gradient(135deg, #fff0fb 0%, #e0f7ff 50%, #fff8d6 100%)',
+    ambient: 'sparkles', ambientColors: ['#ff6fb5', '#38bdf8', '#facc15', '#a3e635'],
+    board: 'rgba(255, 255, 255, 0.55)', boardBorder: 'rgba(255, 111, 181, 0.45)', cell: 'rgba(255, 111, 181, 0.12)',
+    panel: 'rgba(255, 255, 255, 0.65)', panelBorder: 'rgba(56, 189, 248, 0.4)', text: '#2d1b4e', muted: '#7a6a99',
+    accent: '#ec4899', accent2: '#06b6d4',
+    palette: ['#fff5fb', '#ffe0f1', '#ffc2e2', '#ff9fd0', '#ff6fb5', '#f472b6', '#c084fc', '#818cf8', '#38bdf8', '#34d399', '#facc15', '#2d1b4e'],
+    darkText: '#2d1b4e', lightText: '#ffffff', glowStrength: 0.35, particles: ['#ff6fb5', '#38bdf8', '#facc15', '#a3e635'], radius: 28
+  }),
+  T({
+    id: 'sunset', name: 'Sunset Drive', desc: 'Warm dusk gradients, amber haze and drifting light.', price: 1800, requires: { level: 10 },
+    bg: 'linear-gradient(180deg, #1a0b2e 0%, #4a1942 35%, #c2410c 78%, #f59e0b 100%)',
+    ambient: 'orbs', ambientColors: ['#fb7185', '#f59e0b', '#c026d3'],
+    board: 'rgba(30, 8, 36, 0.7)', boardBorder: 'rgba(251, 146, 60, 0.45)', cell: 'rgba(251, 146, 60, 0.1)',
+    panel: 'rgba(40, 10, 40, 0.58)', panelBorder: 'rgba(251, 146, 60, 0.3)', text: '#fff4e8', muted: '#e8b9a3',
+    accent: '#fb923c', accent2: '#f472b6',
+    palette: ['#4a2250', '#5e2a5a', '#9d174d', '#be185d', '#e11d48', '#f43f5e', '#fb7185', '#f97316', '#fb923c', '#f59e0b', '#fcd34d', '#fff7ed'],
+    darkText: '#2b0a2e', lightText: '#fff7ed', glowStrength: 0.9, particles: ['#fb923c', '#f472b6', '#fcd34d', '#ffffff'], radius: 14
   })
 ];
 
